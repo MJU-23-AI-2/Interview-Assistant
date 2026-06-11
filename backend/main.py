@@ -6,6 +6,7 @@ from contextlib import asynccontextmanager
 
 from config import get_settings
 from api.routes_analysis import router as analysis_router
+from api.routes_realtime import router as realtime_router
 
 
 @asynccontextmanager
@@ -41,6 +42,7 @@ def create_app() -> FastAPI:
 
     # 注册路由
     app.include_router(analysis_router, prefix="/api/v1", tags=["analysis"])
+    app.include_router(realtime_router, tags=["realtime"])
 
     # 健康检查
     @app.get("/health")

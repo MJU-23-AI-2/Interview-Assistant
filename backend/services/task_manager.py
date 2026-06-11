@@ -62,14 +62,14 @@ class TaskManager:
             job.progress.acoustic = "running"
 
             from utils.audio_utils import convert_to_wav
-            from services.asr_service import get_asr_provider
+            from services.asr_service import MimoASR
             from services.acoustic_service import AcousticAnalyzer
 
             # 转换音频格式
             wav_data = await convert_to_wav(audio_data)
 
             # 并行执行 ASR 和声学分析
-            asr_provider = get_asr_provider()
+            asr_provider = MimoASR()
             acoustic_analyzer = AcousticAnalyzer()
 
             asr_task = asyncio.create_task(asr_provider.recognize(wav_data))

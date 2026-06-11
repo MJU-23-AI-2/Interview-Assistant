@@ -19,18 +19,9 @@ class Settings(BaseSettings):
     # CORS 配置
     CORS_ORIGINS: list[str] = ["http://localhost:5173", "http://127.0.0.1:5173"]
 
-    # 讯飞 ASR 配置
-    IFLYTEK_APP_ID: str = ""
-    IFLYTEK_API_KEY: str = ""
-    IFLYTEK_API_SECRET: str = ""
-
-    # 百度 ASR 配置
-    BAIDU_APP_ID: str = ""
-    BAIDU_API_KEY: str = ""
-    BAIDU_SECRET_KEY: str = ""
-
-    # ASR 提供商选择: "iflytek" 或 "baidu"
-    ASR_PROVIDER: str = "iflytek"
+    # MIMO ASR 配置
+    MIMO_API_KEY: str = ""
+    MIMO_BASE_URL: str = "https://api.xiaomimimo.com"
 
     # ffmpeg 路径 (Windows)
     FFMPEG_PATH: str = "ffmpeg"
