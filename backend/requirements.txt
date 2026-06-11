@@ -1,0 +1,29 @@
+# Web 框架
+fastapi==0.115.*
+uvicorn[standard]==0.34.*
+python-multipart==0.0.18    # 文件上传支持
+pydantic==2.10.*
+pydantic-settings==2.7.*    # 环境变量管理
+
+# ASR
+websocket-client==1.8.*     # 讯飞 WebSocket
+aiohttp==3.11.*              # 百度 API 异步调用
+
+# 声学分析
+librosa==0.10.*
+numpy==2.2.*
+scipy==1.15.*
+soundfile==0.12.*            # librosa 底层依赖
+
+# NLP
+jieba==0.42.*                # 中文分词
+
+# 工具
+python-dotenv==1.1.*         # .env 读取
+loguru==0.7.*                # 日志
+aiofiles==24.*               # 异步文件操作
+
+# 测试
+pytest==8.3.*
+pytest-asyncio==0.25.*
+httpx==0.28.*                # FastAPI TestClient
