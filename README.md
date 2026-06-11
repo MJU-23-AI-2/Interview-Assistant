@@ -48,7 +48,7 @@
 ## 📦 快速开始
 
 ### 环境要求
-- Python 3.10+
+- Python 3.10+ (推荐使用 Conda 管理环境)
 - Node.js 18+
 - FFmpeg（音频格式转换）
 - MIMO API Key
@@ -67,17 +67,14 @@ cd 言之有物
 
 ### 3. 后端设置
 ```bash
-# 创建虚拟环境（可选）
-python -m venv venv
-venv\Scripts\activate  # Windows
-# source venv/bin/activate  # Linux/Mac
-
-# 安装依赖
-cd backend
-pip install -r requirements.txt
+# 创建 conda 环境并安装依赖
+make setup-conda
+# 或手动执行:
+conda create -n yanzhi python=3.12 -y
+conda run -n yanzhi pip install --no-user -r backend/requirements.txt
 
 # 配置环境变量
-cp ../.env.example ../.env
+cp .env.example .env
 # 编辑 .env 文件，填入 MIMO API Key
 ```
 
@@ -87,7 +84,9 @@ MIMO_API_KEY=sk-xxxxxxxxxxxxxxxxxxxxxxxx
 ```
 
 ```bash
-# 启动后端服务
+# 激活 conda 环境并启动后端
+conda activate yanzhi
+cd backend
 python main.py
 ```
 
