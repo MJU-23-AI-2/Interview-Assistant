@@ -145,6 +145,7 @@ MAX_AUDIO_SIZE_MB=50
 ├── frontend/                         # React 前端
 │   └── src/
 │       ├── components/
+│       │   ├── common/             # 通用组件 (Layout, LoadingSpinner)
 │       │   ├── Recorder/           # 录音组件
 │       │   ├── Report/             # 报告可视化
 │       │   └── Interview/          # 面试相关
@@ -152,6 +153,12 @@ MAX_AUDIO_SIZE_MB=50
 │       │   ├── useRecorder.ts      # 录音 Hook
 │       │   ├── useAnalysis.ts      # 文件分析 Hook
 │       │   └── useRealtimeAnalysis.ts  # 实时分析 Hook
+│       ├── utils/
+│       │   └── format.ts          # 格式化工具函数
+│       ├── api/
+│       │   └── client.ts          # API 客户端
+│       ├── styles/
+│       │   └── globals.css        # 全局样式
 │       └── pages/
 │           ├── HomePage.tsx        # 首页
 │           ├── RecordingPage.tsx   # 录音页
