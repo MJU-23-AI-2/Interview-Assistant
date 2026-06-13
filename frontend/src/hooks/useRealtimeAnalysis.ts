@@ -70,7 +70,7 @@ export function useRealtimeAnalysis() {
 
   // 连接 WebSocket
   const connect = useCallback((mode: 'speech' | 'interview', jobTitle?: string, keywords?: string[]) => {
-    const wsUrl = `ws://${window.location.hostname}:8000/ws/realtime`
+    const wsUrl = `ws://${window.location.host}/ws/realtime`
     const ws = new WebSocket(wsUrl)
 
     ws.onopen = () => {
