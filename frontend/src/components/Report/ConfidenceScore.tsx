@@ -2,24 +2,30 @@ import { RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, Radar, Responsi
 
 interface ConfidenceScoreProps {
   score: number
+  scores?: {
+    speed?: number
+    pause?: number
+    filler?: number
+    pitch?: number
+    energy?: number
+  }
 }
 
-export default function ConfidenceScore({ score }: ConfidenceScoreProps) {
-  // 示例数据 (实际应该从后端获取各维度分数)
-  const data = [
-    { subject: '语速', score: 80 },
-    { subject: '停顿', score: 75 },
-    { subject: '语气词', score: 70 },
-    { subject: '音调', score: 85 },
-    { subject: '能量', score: 80 },
-    { subject: '流畅度', score: 75 },
-  ]
-
-  const getColor = (score: number) => {
-    if (score >= 80) return '#22c55e'
-    if (score >= 60) return '#f59e0b'
+export default function ConfidenceScore({ score, scores }: ConfidenceScoreProps) {
+  const getColor = (v: number) => {
+    if (v >= 80) return '#22c55e'
+    if (v >= 60) return '#f59e0b'
     return '#ef4444'
   }
+
+  // 使用真实数据，如果没有则使用默认值
+  const data = [
+    { subject: '语速', score: scores?.speed ?? 0 },
+    { subject: '停顿', score: scores?.pause ?? 0 },
+    { subject: '语气词', score: scores?.filler ?? 0 },
+    { subject: '音调', score: scores?.pitch ?? 0 },
+    { subject: '能量', score: scores?.energy ?? 0 },
+  ]
 
   const color = getColor(score)
 
@@ -44,12 +50,14 @@ export default function ConfidenceScore({ score }: ConfidenceScoreProps) {
               stroke={color}
               fill={color}
               fillOpacity={0.3}
+              isAnimationActive={true}
+              animationDuration={800}
             />
           </RadarChart>
         </ResponsiveContainer>
       </div>
       <div className="mt-4">
-        <div className="text-3xl font-bold" style={{ color }}>
+        <div className="text-3xl font-bold tabular-nums" style={{ color }}>
           {Math.round(score)}
         </div>
         <div className="text-sm text-gray-500">自信度评分</div>

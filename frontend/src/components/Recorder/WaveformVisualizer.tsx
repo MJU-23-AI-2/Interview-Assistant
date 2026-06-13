@@ -8,9 +8,10 @@ interface WaveformVisualizerProps {
 export default function WaveformVisualizer({ analyser, isRecording }: WaveformVisualizerProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const animationFrameRef = useRef<number>(0)
+  const lastFrameRef = useRef<ImageData | null>(null)
 
   useEffect(() => {
-    if (!analyser || !isRecording || !canvasRef.current) return
+    if (!analyser || !canvasRef.current) return
 
     const canvas = canvasRef.current
     const ctx = canvas.getContext('2d')
@@ -65,9 +66,17 @@ export default function WaveformVisualizer({ analyser, isRecording }: WaveformVi
 
       ctx.lineTo(width, height / 2)
       ctx.stroke()
+
+      // 保存最后一帧
+      lastFrameRef.current = ctx.getImageData(0, 0, canvas.width, canvas.height)
     }
 
-    draw()
+    if (isRecording) {
+      draw()
+    } else if (lastFrameRef.current) {
+      // 暂停时显示最后一帧
+      ctx.putImageData(lastFrameRef.current, 0, 0)
+    }
 
     return () => {
       cancelAnimationFrame(animationFrameRef.current)
@@ -78,7 +87,7 @@ export default function WaveformVisualizer({ analyser, isRecording }: WaveformVi
   return (
     <canvas
       ref={canvasRef}
-      className="w-full h-32 rounded-lg border border-gray-200 bg-gray-50"
+      className="w-full h-24 sm:h-32 rounded-lg border border-gray-200 bg-gray-50"
     />
   )
 }
