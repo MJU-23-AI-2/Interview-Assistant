@@ -26,10 +26,18 @@ node_modules/
 npm-debug.log*
 yarn-debug.log*
 
+# Next.js
+.next/
+next-env.d.ts
+out/
+
 # 音频样本 (大文件)
 audio_samples/*.wav
 audio_samples/*.mp3
 audio_samples/*.webm
+
+# Playwright
+.playwright-mcp/
 
 # 临时文件
 *.tmp

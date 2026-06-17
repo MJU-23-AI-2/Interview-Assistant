@@ -87,8 +87,15 @@ class ScoringEngine:
         # 计算语速 (基于 ASR 结果)
         text_length = len(asr.text)
         speech_rate_wpm = (text_length / acoustic.duration_s * 60) if acoustic.duration_s > 0 else 0
-        acoustic.speech_rate_wpm = speech_rate_wpm
-        acoustic.speech_rate_per_second = text_length / acoustic.duration_s if acoustic.duration_s > 0 else 0
+        speech_rate_per_second = text_length / acoustic.duration_s if acoustic.duration_s > 0 else 0
+
+        # 使用 model_copy 更新语速字段（Pydantic v2 安全做法，避免 in-place 修改不可靠）
+        acoustic = acoustic.model_copy(update={
+            "speech_rate_wpm": speech_rate_wpm,
+            "speech_rate_per_second": speech_rate_per_second,
+        })
+
+        logger.info(f"语速计算: text_length={text_length}, duration={acoustic.duration_s:.1f}s, wpm={speech_rate_wpm:.0f}, pauses={len(acoustic.pauses)}")
 
         # 计算各维度分数
         speed_score = self._score_speed(speech_rate_wpm)

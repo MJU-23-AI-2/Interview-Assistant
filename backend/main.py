@@ -32,13 +32,23 @@ def create_app() -> FastAPI:
     )
 
     # CORS 配置
-    app.add_middleware(
-        CORSMiddleware,
-        allow_origins=settings.CORS_ORIGINS,
-        allow_credentials=True,
-        allow_methods=["*"],
-        allow_headers=["*"],
-    )
+    # DEBUG 模式下允许所有来源（方便局域网设备访问测试）
+    if settings.DEBUG:
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origin_regex=r".*",
+            allow_credentials=True,
+            allow_methods=["*"],
+            allow_headers=["*"],
+        )
+    else:
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origins=settings.CORS_ORIGINS,
+            allow_credentials=True,
+            allow_methods=["*"],
+            allow_headers=["*"],
+        )
 
     # 注册路由
     app.include_router(analysis_router, prefix="/api/v1", tags=["analysis"])

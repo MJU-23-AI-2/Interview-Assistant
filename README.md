@@ -1,14 +1,14 @@
-# 言之有物 - AI 演讲与面试语音纠偏平台
+# 面试助手 - AI 面试练习工具
 
-基于 **MIMO ASR（语音识别）+ NLP（关键词过滤）+ Librosa（声学特征分析）** 的智能语音分析平台。
+基于 **MIMO ASR（语音识别）+ NLP（关键词过滤）+ Librosa（声学特征分析）** 的智能面试练习平台。
 
 支持 **实时在线分析** 和 **文件上传分析** 两种模式。
 
 ## ✨ 功能特性
 
 ### 🎙️ 实时分析模式 (核心亮点)
-- **在线录音** - 浏览器直接录音，无需上传文件
-- **实时反馈** - 每 5 秒自动分析，即时显示分数和建议
+- **在线录音** - 浏览器 AudioWorklet 直接采集 16kHz PCM 原始音频
+- **实时反馈** - 每 3 秒自动分析，即时显示分数和建议
 - **WebSocket 通信** - 低延迟双向数据传输
 - **流式处理** - 录音过程中持续更新分析结果
 
@@ -37,13 +37,14 @@
 - **NumPy/SciPy** - 数值计算
 
 ### 前端
-- **React 19** - 用户界面框架
+- **Next.js 15** - React 全栈框架 (App Router)
+- **React 19** - UI 组件库
 - **TypeScript** - 类型安全
-- **Vite** - 快速构建工具
+- **Zustand** - 轻量状态管理
 - **Tailwind CSS 4** - 原子化 CSS
-- **Recharts** - 数据可视化
-- **MediaRecorder API** - 浏览器录音
-- **WebSocket API** - 实时通信
+- **ECharts + echarts-for-react** - 数据可视化（雷达图、折线图、面积图）
+- **AudioWorklet API** - 浏览器原生 16kHz PCM 音频采集
+- **绿白配色** - 清新专业的设计风格
 
 ## 📦 快速开始
 
@@ -68,8 +69,6 @@ cd 言之有物
 ### 3. 后端设置
 ```bash
 # 创建 conda 环境并安装依赖
-make setup-conda
-# 或手动执行:
 conda create -n yanzhi python=3.12 -y
 conda run -n yanzhi pip install --no-user -r backend/requirements.txt
 
@@ -103,15 +102,21 @@ npm run dev
 ```
 
 ### 5. 访问应用
-- 前端: http://localhost:5173
+- 前端: http://localhost:3000
 - 后端 API: http://localhost:8000
 - API 文档: http://localhost:8000/docs
 - WebSocket: ws://localhost:8000/ws/realtime
+
+> 💡 局域网访问：前端和后端均监听 `0.0.0.0`，可通过局域网 IP 访问（如 `http://26.40.231.91:3000`），WebSocket 会自动推导正确的地址。
 
 ## 🔧 配置说明
 
 ### 环境变量 (.env)
 ```env
+# 应用配置
+APP_NAME=面试助手
+DEBUG=true
+
 # MIMO ASR 配置
 MIMO_API_KEY=your_mimo_api_key
 MIMO_BASE_URL=https://api.xiaomimimo.com
@@ -124,47 +129,65 @@ SAMPLE_RATE=16000
 MAX_AUDIO_SIZE_MB=50
 ```
 
+### 前端环境变量（可选）
+```bash
+# .env.local (在前端目录下)
+NEXT_PUBLIC_WS_URL=ws://your-server:8000/ws/realtime  # 自定义 WebSocket 地址
+```
+
 ## 📁 项目结构
 ```
 言之有物/
 ├── backend/                          # Python 后端
 │   ├── main.py                      # FastAPI 入口
 │   ├── config.py                    # 配置管理
+│   ├── requirements.txt             # Python 依赖
 │   ├── api/
 │   │   ├── routes_analysis.py      # REST API 路由
 │   │   └── routes_realtime.py      # WebSocket 实时分析
+│   ├── models/
+│   │   └── schemas.py              # 数据模型定义
 │   ├── services/
 │   │   ├── asr_service.py          # MIMO ASR 语音识别
 │   │   ├── acoustic_service.py     # Librosa 声学分析
 │   │   ├── nlp_service.py          # NLP 文本分析
 │   │   ├── scoring_service.py      # 综合评分
 │   │   └── task_manager.py         # 异步任务管理
-│   └── utils/
-│       └── audio_utils.py          # 音频格式转换
+│   ├── utils/
+│   │   └── audio_utils.py          # 音频格式转换
+│   └── tests/                       # 测试目录
 │
-├── frontend/                         # React 前端
+├── frontend/                         # Next.js 前端
+│   ├── public/
+│   │   └── audio-processor.js      # AudioWorklet 处理器 (16kHz PCM 采集)
+│   ├── next.config.ts              # Next.js 配置（API 代理）
 │   └── src/
-│       ├── components/
-│       │   ├── common/             # 通用组件 (Layout, LoadingSpinner)
-│       │   ├── Recorder/           # 录音组件
-│       │   ├── Report/             # 报告可视化
-│       │   └── Interview/          # 面试相关
-│       ├── hooks/
-│       │   ├── useRecorder.ts      # 录音 Hook
-│       │   ├── useAnalysis.ts      # 文件分析 Hook
-│       │   └── useRealtimeAnalysis.ts  # 实时分析 Hook
-│       ├── utils/
+│       ├── app/                    # Next.js App Router
+│       │   ├── layout.tsx         # 根布局 + Metadata
+│       │   ├── globals.css        # 全局样式 (Tailwind)
+│       │   ├── page.tsx           # 首页 (Hero + 功能卡片)
+│       │   ├── record/
+│       │   │   └── [mode]/
+│       │   │       └── page.tsx   # 录音页 (实时/文件双模式)
+│       │   └── report/
+│       │       └── [jobId]/
+│       │           └── page.tsx   # 分析报告页 (ECharts 图表)
+│       ├── stores/                 # Zustand 状态管理
+│       │   ├── realtime.ts        # 实时分析状态 (WebSocket + 录音)
+│       │   └── analysis.ts        # 文件分析状态 (提交 + 轮询)
+│       ├── lib/                    # 工具库
+│       │   ├── api.ts             # API 客户端 + TypeScript 类型
 │       │   └── format.ts          # 格式化工具函数
-│       ├── api/
-│       │   └── client.ts          # API 客户端
-│       ├── styles/
-│       │   └── globals.css        # 全局样式
-│       └── pages/
-│           ├── HomePage.tsx        # 首页
-│           ├── RecordingPage.tsx   # 录音页
-│           └── ReportPage.tsx      # 报告页
+│       └── components/
+│           └── common/            # 公共组件
+│               ├── Layout.tsx      # 页面布局 (导航栏 + Footer)
+│               ├── LoadingSpinner.tsx  # 加载动画
+│               └── WaveformHero.tsx    # Canvas 波形动画 (首页)
 │
-└── README.md
+├── .env.example                      # 环境变量模板
+├── .gitignore                        # Git 忽略规则
+├── README.md
+└── CODE_ARCHITECTURE.md
 ```
 
 ## 📊 API 接口
@@ -174,7 +197,7 @@ MAX_AUDIO_SIZE_MB=50
 ws://localhost:8000/ws/realtime
 
 客户端发送:
-  - 二进制: 音频数据块 (PCM 16-bit, 16kHz, mono)
+  - 二进制: 原始 PCM 音频数据 (Int16, 16kHz, mono, 由 AudioWorklet 采集)
   - 文本 JSON:
     {"action": "config", "mode": "speech|interview", "job_title": "...", "keywords": [...]}
     {"action": "finalize"}  # 结束录音
@@ -231,4 +254,4 @@ MIT License
 
 ---
 
-**言之有物** - 让每一句话都有力量 💪
+**面试助手** - 助你从容应对每一次面试 💪

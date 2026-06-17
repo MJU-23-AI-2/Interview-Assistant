@@ -18,6 +18,7 @@ class AcousticAnalyzer:
         # 停顿检测阈值
         self.pause_threshold_s = 0.3  # 300ms 以上算停顿
         self.long_pause_threshold_s = 1.5  # 1500ms 以上算异常长停顿
+        self.voice_top_db = 20  # 语音检测阈值(dB)，低于此值视为静音。默认30太高，很多正常音量检测不到
 
     async def analyze(self, audio_data: bytes) -> AcousticFeatures:
         """
@@ -129,10 +130,13 @@ class AcousticAnalyzer:
     def _calculate_voicing_ratio(self, y: np.ndarray, sr: int) -> float:
         """计算有声段占比"""
         # 使用 librosa.effects.split 检测有声段
-        intervals = librosa.effects.split(y, top_db=30)
+        intervals = librosa.effects.split(y, top_db=self.voice_top_db)
 
         if len(intervals) == 0:
-            return 0.0
+            logger.warning("未检测到有声段，尝试降低阈值")
+            intervals = librosa.effects.split(y, top_db=15)  # 再降低阈值尝试
+            if len(intervals) == 0:
+                return 0.0
 
         # 计算有声段总时长
         voiced_samples = sum(end - start for start, end in intervals)
@@ -143,7 +147,13 @@ class AcousticAnalyzer:
     def _detect_pauses(self, y: np.ndarray, sr: int) -> list[PauseEvent]:
         """检测停顿"""
         # 获取有声段间隔
-        intervals = librosa.effects.split(y, top_db=30)
+        intervals = librosa.effects.split(y, top_db=self.voice_top_db)
+
+        if len(intervals) <= 1:
+            logger.warning(f"只检测到 {len(intervals)} 个有声段，无法计算停顿。尝试降低阈值...")
+            intervals = librosa.effects.split(y, top_db=15)
+            if len(intervals) <= 1:
+                logger.warning("降低阈值后仍无法检测到多个有声段，停顿数=0")
 
         pauses = []
         for i in range(len(intervals) - 1):
@@ -161,6 +171,7 @@ class AcousticAnalyzer:
                     is_natural=pause_duration < self.long_pause_threshold_s,
                 ))
 
+        logger.info(f"停顿检测: {len(intervals)} 个有声段 → {len(pauses)} 个停顿")
         return pauses
 
     def _count_sudden_changes(self, energy_contour: np.ndarray) -> int:

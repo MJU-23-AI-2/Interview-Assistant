@@ -8,7 +8,7 @@ class Settings(BaseSettings):
     """应用配置"""
 
     # 应用基础配置
-    APP_NAME: str = "言之有物"
+    APP_NAME: str = "面试助手"
     APP_VERSION: str = "1.0.0"
     DEBUG: bool = True
 
@@ -17,7 +17,12 @@ class Settings(BaseSettings):
     PORT: int = 8000
 
     # CORS 配置
-    CORS_ORIGINS: list[str] = ["http://localhost:5173", "http://127.0.0.1:5173"]
+    CORS_ORIGINS: list[str] = [
+        "http://localhost:3000",
+        "http://127.0.0.1:3000",
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+    ]
 
     # MIMO ASR 配置
     MIMO_API_KEY: str = ""

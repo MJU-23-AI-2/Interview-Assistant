@@ -64,13 +64,15 @@ class RealtimeSession:
 
     async def process_segment(self):
         """处理当前缓冲区的音频片段"""
-        if len(self.audio_buffer) < self.sample_rate * self.channels * self.sample_width:  # 至少 1 秒
+        min_bytes = self.sample_rate * self.channels * self.sample_width  # 至少 1 秒
+        if len(self.audio_buffer) < min_bytes:
+            logger.debug(f"缓冲区不足 1 秒，跳过 ({len(self.audio_buffer)}/{min_bytes})")
             return None
 
         wav_data = self.get_buffer_wav()
         self.segment_count += 1
 
-        logger.info(f"处理片段 #{self.segment_count}, 时长: {self.get_buffer_duration():.1f}s")
+        logger.info(f"处理片段 #{self.segment_count}, 时长: {self.get_buffer_duration():.1f}s, 大小: {len(wav_data)} bytes")
 
         # 并行执行 ASR 和声学分析
         asr_task = asyncio.create_task(self.asr.recognize(wav_data, language="zh"))
@@ -79,8 +81,12 @@ class RealtimeSession:
         try:
             asr_result, acoustic_features = await asyncio.gather(asr_task, acoustic_task)
         except Exception as e:
-            logger.error(f"分析失败: {e}")
-            return None
+            logger.error(f"片段 #{self.segment_count} 分析失败: {e}")
+            return {
+                "type": "error",
+                "segment_id": self.segment_count,
+                "message": f"分析失败: {str(e)}"
+            }
 
         # 累积文本
         self.total_text += asr_result.text
@@ -119,7 +125,7 @@ class RealtimeSession:
                 "keyword": round(result.keyword_score, 1) if result.keyword_score else None,
             },
             "acoustic": {
-                "speech_rate_wpm": round(acoustic_features.speech_rate_wpm, 1),
+                "speech_rate_wpm": round(result.acoustic.speech_rate_wpm, 1),
                 "pitch_mean": round(acoustic_features.pitch_mean, 1),
                 "energy_mean": round(acoustic_features.energy_mean, 4),
                 "pause_count": len(acoustic_features.pauses),
@@ -169,8 +175,8 @@ async def realtime_analysis(websocket: WebSocket):
     await websocket.accept()
     session = None
 
-    # 分析处理间隔 (秒)
-    PROCESS_INTERVAL = 5.0
+    # 分析处理间隔 (秒) - AudioWorklet 每 0.5 秒发送一次，3 秒处理一次
+    PROCESS_INTERVAL = 3.0
 
     try:
         while True:
