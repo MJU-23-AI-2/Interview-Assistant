@@ -71,11 +71,19 @@ class MimoASR:
                 headers=headers,
                 json=payload
             )
-            response.raise_for_status()
+
+            if response.status_code != 200:
+                logger.error(f"MIMO ASR 请求失败 ({response.status_code}): {response.text[:500]}")
+                response.raise_for_status()
+
             result = response.json()
 
         # 解析响应
-        text = result["choices"][0]["message"]["content"]
+        try:
+            text = result["choices"][0]["message"]["content"]
+        except (KeyError, IndexError) as e:
+            logger.error(f"MIMO ASR 响应格式异常: {json.dumps(result, ensure_ascii=False)[:500]}")
+            raise RuntimeError(f"ASR 响应解析失败: {e}") from e
         usage = result.get("usage", {})
         audio_seconds = usage.get("seconds", 0)
 

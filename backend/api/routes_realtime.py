@@ -182,6 +182,10 @@ async def realtime_analysis(websocket: WebSocket):
         while True:
             message = await websocket.receive()
 
+            if message["type"] == "websocket.disconnect":
+                logger.info("客户端主动断开连接")
+                break
+
             if message["type"] == "websocket.receive":
                 if "bytes" in message:
                     # 接收音频数据

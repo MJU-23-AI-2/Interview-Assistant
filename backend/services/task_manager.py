@@ -117,11 +117,12 @@ class TaskManager:
             logger.info(f"任务 {job_id} 完成，总分: {result.overall_score}")
 
         except Exception as e:
-            logger.error(f"任务 {job_id} 失败: {e}")
+            import traceback
+            logger.error(f"任务 {job_id} 失败: {e}\n{traceback.format_exc()}")
             job = self._jobs.get(job_id)
             if job:
                 job.status = JobStatus.FAILED
-                job.error = str(e)
+                job.error = str(e) if str(e) else type(e).__name__
 
         finally:
             # 清理任务引用
