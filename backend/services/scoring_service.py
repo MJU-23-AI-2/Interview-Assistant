@@ -7,6 +7,7 @@ from models.schemas import (
     NLPFeatures,
     ASRResult,
     AnalysisResult,
+    LLMEvaluation,
 )
 from loguru import logger
 
@@ -14,7 +15,7 @@ from loguru import logger
 class ScoringEngine:
     """评分引擎"""
 
-    # 评分权重
+    # 评分权重 (算法层 - 声学特征)
     WEIGHTS = {
         "speed": 0.15,
         "pause": 0.10,
@@ -24,6 +25,14 @@ class ScoringEngine:
         "confidence": 0.20,
         "structure": 0.10,  # 面试模式
         "keyword": 0.10,    # 面试模式
+    }
+
+    # LLM 评分权重 (内容维度)
+    LLM_WEIGHTS = {
+        "structure": 0.15,   # 回答结构
+        "keyword": 0.10,     # 关键词语义匹配
+        "content": 0.15,     # 内容质量
+        "confidence": 0.10,  # 表达自信度
     }
 
     # 语速评分区间 (字/分钟)
@@ -71,15 +80,17 @@ class ScoringEngine:
         nlp: NLPFeatures,
         asr: ASRResult,
         mode: AnalysisMode,
+        llm_evaluation: LLMEvaluation | None = None,
     ) -> AnalysisResult:
         """
-        计算综合评分
+        计算综合评分 (混合方案: 算法声学评分 + LLM 内容评分)
 
         Args:
             acoustic: 声学特征
             nlp: NLP 分析结果
             asr: ASR 识别结果
             mode: 分析模式
+            llm_evaluation: LLM 评估结果 (可选，为 None 时回退到纯算法)
 
         Returns:
             综合分析结果
@@ -97,15 +108,15 @@ class ScoringEngine:
 
         logger.info(f"语速计算: text_length={text_length}, duration={acoustic.duration_s:.1f}s, wpm={speech_rate_wpm:.0f}, pauses={len(acoustic.pauses)}")
 
-        # 计算各维度分数
+        # ---- 算法层: 声学特征评分 ----
         speed_score = self._score_speed(speech_rate_wpm)
         pause_score = self._score_pause(acoustic.total_pause_ratio)
         filler_score = self._score_filler(nlp.filler_ratio)
         pitch_score = self._score_pitch(acoustic.pitch_std, acoustic.pitch_mean)
         energy_score = self._score_energy(acoustic.energy_std, acoustic.energy_mean)
 
-        # 自信度评分
-        confidence_score = self._calculate_confidence(
+        # 算法自信度评分
+        algo_confidence_score = self._calculate_confidence(
             pitch_cv=acoustic.pitch_std / acoustic.pitch_mean if acoustic.pitch_mean > 0 else 0,
             energy_stability=acoustic.energy_std / acoustic.energy_mean if acoustic.energy_mean > 0 else 0,
             speech_rate=speech_rate_wpm,
@@ -114,16 +125,63 @@ class ScoringEngine:
             sentence_fluency=1.0 - (nlp.repetition_count / nlp.total_chars if nlp.total_chars > 0 else 0),
         )
 
-        # 面试模式额外评分
-        structure_score = None
-        keyword_score = None
+        # ---- LLM 层: 内容/结构/建议评分 ----
+        if llm_evaluation:
+            # LLM 评分优先，但需要用算法结果校验
+            content_score = llm_evaluation.content_score
 
-        if mode == AnalysisMode.INTERVIEW:
-            if nlp.structure:
-                structure_score = nlp.structure.star_score
-            keyword_score = nlp.keyword_score
+            # 结构评分: 如果算法没检测到任何 STAR 元素，限制 LLM 分数上限
+            if nlp.structure and not any([
+                nlp.structure.has_situation,
+                nlp.structure.has_task,
+                nlp.structure.has_action,
+                nlp.structure.has_result,
+            ]):
+                structure_score = min(llm_evaluation.structure_score, 50.0)
+                logger.info(f"算法未检测到 STAR 结构，LLM 结构分从 {llm_evaluation.structure_score:.0f} 限制为 {structure_score:.0f}")
+            else:
+                structure_score = llm_evaluation.structure_score
 
-        # 计算加权总分
+            # 关键词评分: 没有目标关键词时不计分
+            if not nlp.keyword_hits and not nlp.keyword_misses:
+                keyword_score = None
+                logger.info("无目标关键词，跳过关键词评分")
+            else:
+                keyword_score = llm_evaluation.keyword_score
+            # 自信度: 算法声学自信度(60%) + LLM 表达自信度(40%)
+            confidence_score = algo_confidence_score * 0.6 + llm_evaluation.confidence_score * 0.4
+            suggestions = llm_evaluation.suggestions
+            logger.info("使用 LLM 评分结果")
+        else:
+            # 纯算法回退
+            structure_score = None
+            keyword_score = None
+            content_score = None
+            confidence_score = algo_confidence_score
+
+            if mode == AnalysisMode.INTERVIEW:
+                if nlp.structure:
+                    structure_score = nlp.structure.star_score
+                keyword_score = nlp.keyword_score
+
+            suggestions = self._generate_suggestions(
+                speed_score=speed_score,
+                pause_score=pause_score,
+                filler_score=filler_score,
+                pitch_score=pitch_score,
+                energy_score=energy_score,
+                confidence_score=confidence_score,
+                structure_score=structure_score,
+                keyword_score=keyword_score,
+                speech_rate_wpm=speech_rate_wpm,
+                pause_ratio=acoustic.total_pause_ratio,
+                filler_words=nlp.filler_words,
+                keyword_score_value=nlp.keyword_score,
+                mode=mode,
+            )
+            logger.info("使用算法评分结果 (LLM 评估不可用)")
+
+        # ---- 计算加权总分 ----
         overall_score = self._calculate_overall_score(
             speed_score=speed_score,
             pause_score=pause_score,
@@ -133,23 +191,7 @@ class ScoringEngine:
             confidence_score=confidence_score,
             structure_score=structure_score,
             keyword_score=keyword_score,
-            mode=mode,
-        )
-
-        # 生成改进建议
-        suggestions = self._generate_suggestions(
-            speed_score=speed_score,
-            pause_score=pause_score,
-            filler_score=filler_score,
-            pitch_score=pitch_score,
-            energy_score=energy_score,
-            confidence_score=confidence_score,
-            structure_score=structure_score,
-            keyword_score=keyword_score,
-            speech_rate_wpm=speech_rate_wpm,
-            pause_ratio=acoustic.total_pause_ratio,
-            filler_words=nlp.filler_words,
-            keyword_score_value=nlp.keyword_score,
+            content_score=content_score,
             mode=mode,
         )
 
@@ -163,11 +205,13 @@ class ScoringEngine:
             energy_score=energy_score,
             structure_score=structure_score,
             keyword_score=keyword_score,
+            content_score=content_score,
             confidence_score=confidence_score,
             overall_score=overall_score,
             acoustic=acoustic,
             nlp=nlp,
             transcript=asr.text,
+            llm_evaluation=llm_evaluation,
             suggestions=suggestions,
         )
 
@@ -302,53 +346,52 @@ class ScoringEngine:
         confidence_score: float,
         structure_score: float | None,
         keyword_score: float | None,
+        content_score: float | None,
         mode: AnalysisMode,
     ) -> float:
-        """计算加权总分"""
-        if mode == AnalysisMode.INTERVIEW:
-            # 面试模式包含结构和关键词评分
-            total_weight = (
-                self.WEIGHTS["speed"]
-                + self.WEIGHTS["pause"]
-                + self.WEIGHTS["filler"]
-                + self.WEIGHTS["pitch"]
-                + self.WEIGHTS["energy"]
-                + self.WEIGHTS["confidence"]
-                + self.WEIGHTS["structure"]
-                + self.WEIGHTS["keyword"]
-            )
+        """计算加权总分 (混合方案)
 
-            score = (
-                speed_score * self.WEIGHTS["speed"]
-                + pause_score * self.WEIGHTS["pause"]
-                + filler_score * self.WEIGHTS["filler"]
-                + pitch_score * self.WEIGHTS["pitch"]
-                + energy_score * self.WEIGHTS["energy"]
-                + confidence_score * self.WEIGHTS["confidence"]
-                + (structure_score or 0) * self.WEIGHTS["structure"]
-                + (keyword_score or 0) * self.WEIGHTS["keyword"]
-            ) / total_weight
-        else:
-            # 演讲模式
-            total_weight = (
-                self.WEIGHTS["speed"]
-                + self.WEIGHTS["pause"]
-                + self.WEIGHTS["filler"]
-                + self.WEIGHTS["pitch"]
-                + self.WEIGHTS["energy"]
-                + self.WEIGHTS["confidence"]
-            )
+        权重分配:
+        - 声学特征 (算法): speed 15% + pause 10% + filler 15% + pitch 10% + energy 10% = 60%
+        - 自信度 (混合): 10%
+        - 内容维度 (LLM): structure 10% + keyword 10% + content 10% = 30%
+        """
+        # 声学基础分 (算法，始终参与)
+        score = (
+            speed_score * self.WEIGHTS["speed"]
+            + pause_score * self.WEIGHTS["pause"]
+            + filler_score * self.WEIGHTS["filler"]
+            + pitch_score * self.WEIGHTS["pitch"]
+            + energy_score * self.WEIGHTS["energy"]
+        )
+        total_weight = (
+            self.WEIGHTS["speed"]
+            + self.WEIGHTS["pause"]
+            + self.WEIGHTS["filler"]
+            + self.WEIGHTS["pitch"]
+            + self.WEIGHTS["energy"]
+        )
 
-            score = (
-                speed_score * self.WEIGHTS["speed"]
-                + pause_score * self.WEIGHTS["pause"]
-                + filler_score * self.WEIGHTS["filler"]
-                + pitch_score * self.WEIGHTS["pitch"]
-                + energy_score * self.WEIGHTS["energy"]
-                + confidence_score * self.WEIGHTS["confidence"]
-            ) / total_weight
+        # 自信度 (始终参与)
+        score += confidence_score * self.WEIGHTS["confidence"]
+        total_weight += self.WEIGHTS["confidence"]
 
-        return round(score, 1)
+        # 结构评分 (LLM 优先，算法 fallback)
+        if structure_score is not None:
+            score += structure_score * self.LLM_WEIGHTS["structure"]
+            total_weight += self.LLM_WEIGHTS["structure"]
+
+        # 关键词评分 (LLM 优先，算法 fallback)
+        if keyword_score is not None:
+            score += keyword_score * self.LLM_WEIGHTS["keyword"]
+            total_weight += self.LLM_WEIGHTS["keyword"]
+
+        # 内容质量评分 (仅 LLM 模式)
+        if content_score is not None:
+            score += content_score * self.LLM_WEIGHTS["content"]
+            total_weight += self.LLM_WEIGHTS["content"]
+
+        return round(score / total_weight, 1) if total_weight > 0 else 0.0
 
     def _generate_suggestions(
         self,

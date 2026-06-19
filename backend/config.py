@@ -1,7 +1,11 @@
 """配置管理模块"""
 
+from pathlib import Path
 from pydantic_settings import BaseSettings
 from functools import lru_cache
+
+# 项目根目录 (backend 的上一级)
+_ROOT = Path(__file__).resolve().parent.parent
 
 
 class Settings(BaseSettings):
@@ -24,9 +28,10 @@ class Settings(BaseSettings):
         "http://127.0.0.1:5173",
     ]
 
-    # MIMO ASR 配置
+    # MIMO API 配置
     MIMO_API_KEY: str = ""
     MIMO_BASE_URL: str = "https://api.xiaomimimo.com"
+    MIMO_LLM_MODEL: str = "mimo-v2.5-pro"  # 文本生成模型
 
     # ffmpeg 路径 (Windows)
     FFMPEG_PATH: str = "ffmpeg"
@@ -35,7 +40,7 @@ class Settings(BaseSettings):
     SAMPLE_RATE: int = 16000
     MAX_AUDIO_SIZE_MB: int = 50
 
-    model_config = {"env_file": ".env", "env_file_encoding": "utf-8"}
+    model_config = {"env_file": str(_ROOT / ".env"), "env_file_encoding": "utf-8"}
 
 
 @lru_cache

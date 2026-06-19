@@ -95,7 +95,24 @@ class TaskManager:
 
             job.progress.nlp = "done"
 
-            # 阶段 3: 综合评分
+            # 阶段 3: LLM 内容评估 (与算法评分并行)
+            job.progress.llm = "running"
+
+            from services.llm_scoring_service import get_llm_scoring_service
+
+            llm_service = get_llm_scoring_service()
+            llm_evaluation = await llm_service.evaluate(
+                text=asr_result.text,
+                acoustic=acoustic_features,
+                nlp=nlp_features,
+                mode=mode,
+                job_title=job_title,
+                target_keywords=target_keywords,
+            )
+
+            job.progress.llm = "done"
+
+            # 阶段 4: 混合综合评分 (算法声学 + LLM 内容)
             job.progress.scoring = "running"
 
             from services.scoring_service import ScoringEngine
@@ -106,6 +123,7 @@ class TaskManager:
                 nlp=nlp_features,
                 asr=asr_result,
                 mode=mode,
+                llm_evaluation=llm_evaluation,
             )
 
             job.progress.scoring = "done"

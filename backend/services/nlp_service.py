@@ -152,7 +152,7 @@ class NLPAnalyzer:
     ) -> tuple[list[str], list[str], float]:
         """匹配关键词"""
         if not target_keywords:
-            return [], [], 100.0
+            return [], [], 0.0
 
         # 使用 jieba 分词
         words = set(jieba.cut(text))

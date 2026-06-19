@@ -15,12 +15,17 @@ export interface NLPFeatures {
   filler_words: FillerWord[]; filler_ratio: number; keyword_hits: string[]; keyword_misses: string[]
   keyword_score: number; structure: AnswerStructure | null; total_chars: number; avg_sentence_length: number; repetition_count: number
 }
+export interface LLMEvaluation {
+  structure_score: number; keyword_score: number; content_score: number
+  confidence_score: number; suggestions: string[]
+}
 export interface AnalysisResult {
   speed_score: number; pause_score: number; filler_score: number; pitch_score: number; energy_score: number
-  structure_score: number | null; keyword_score: number | null; confidence_score: number; overall_score: number
-  acoustic: AcousticFeatures; nlp: NLPFeatures; transcript: string; suggestions: string[]
+  structure_score: number | null; keyword_score: number | null; content_score: number | null; confidence_score: number
+  overall_score: number; acoustic: AcousticFeatures; nlp: NLPFeatures; transcript: string
+  llm_evaluation: LLMEvaluation | null; suggestions: string[]
 }
-export interface JobProgress { asr: string; acoustic: string; nlp: string; scoring: string }
+export interface JobProgress { asr: string; acoustic: string; nlp: string; llm: string; scoring: string }
 export interface JobResponse { job_id: string; status: 'processing' | 'completed' | 'failed'; progress?: JobProgress; result?: AnalysisResult; error?: string }
 export interface KeywordPreset { job_title: string; keywords: string[] }
 

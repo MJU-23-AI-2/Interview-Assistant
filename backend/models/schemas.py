@@ -107,6 +107,15 @@ class NLPFeatures(BaseModel):
     repetition_count: int = Field(description="重复词组数量")
 
 
+class LLMEvaluation(BaseModel):
+    """LLM 评估结果"""
+    structure_score: float = Field(description="LLM 评估的回答结构评分 0-100")
+    keyword_score: float = Field(description="LLM 评估的关键词/专业术语评分 0-100")
+    content_score: float = Field(description="内容质量评分 0-100")
+    confidence_score: float = Field(description="表达自信度评分 0-100")
+    suggestions: list[str] = Field(default=[], description="LLM 生成的个性化改进建议")
+
+
 class AnalysisResult(BaseModel):
     """综合分析结果"""
     # 各维度子分 (0-100)
@@ -117,6 +126,7 @@ class AnalysisResult(BaseModel):
     energy_score: float = Field(description="能量评分")
     structure_score: Optional[float] = Field(default=None, description="回答结构评分")
     keyword_score: Optional[float] = Field(default=None, description="关键词命中评分")
+    content_score: Optional[float] = Field(default=None, description="内容质量评分 (LLM)")
     confidence_score: float = Field(description="自信度评分")
 
     # 总分
@@ -126,6 +136,9 @@ class AnalysisResult(BaseModel):
     acoustic: AcousticFeatures = Field(description="声学特征详情")
     nlp: NLPFeatures = Field(description="NLP 分析详情")
     transcript: str = Field(description="转写文本")
+
+    # LLM 评估详情
+    llm_evaluation: Optional[LLMEvaluation] = Field(default=None, description="LLM 评估详情")
 
     # 建议
     suggestions: list[str] = Field(default=[], description="改进建议列表")
@@ -143,6 +156,7 @@ class JobProgress(BaseModel):
     asr: str = Field(default="pending", description="ASR 状态")
     acoustic: str = Field(default="pending", description="声学分析状态")
     nlp: str = Field(default="pending", description="NLP 分析状态")
+    llm: str = Field(default="pending", description="LLM 评估状态")
     scoring: str = Field(default="pending", description="评分状态")
 
 

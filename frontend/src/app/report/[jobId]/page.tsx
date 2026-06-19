@@ -101,18 +101,25 @@ export default function ReportPage() {
             <div className="text-sm text-zinc-500">/ 100</div>
           </div>
           <div className="rounded-2xl border border-zinc-800/50 bg-zinc-900/50 p-8 text-center">
-            <p className="mb-4 text-sm text-zinc-400">自信度评估</p>
+            <p className="mb-4 text-sm text-zinc-400">多维度评估</p>
             <div className="mx-auto h-48 w-48">
               <ReactECharts option={{
                 radar: {
-                  indicator: ['语速', '停顿', '语气词', '音调', '能量'].map(n => ({ name: n, max: 100 })),
+                  indicator: [
+                    { name: '语速', max: 100 },
+                    { name: '停顿', max: 100 },
+                    { name: '语气词', max: 100 },
+                    { name: '音调', max: 100 },
+                    { name: '能量', max: 100 },
+                    ...(r.content_score !== null ? [{ name: '内容', max: 100 }] : []),
+                  ],
                   radius: '60%',
                   splitArea: { areaStyle: { color: ['rgba(255,255,255,0.01)', 'rgba(255,255,255,0.03)'] } },
                   axisLine: { lineStyle: { color: 'rgba(255,255,255,0.08)' } },
                   splitLine: { lineStyle: { color: 'rgba(255,255,255,0.05)' } },
                   axisName: { fontSize: 9, color: 'rgba(255,255,255,0.3)' },
                 },
-                series: [{ type: 'radar' as const, data: [{ value: [r.speed_score, r.pause_score, r.filler_score, r.pitch_score, r.energy_score], areaStyle: { opacity: .15, color: getColor(r.confidence_score) }, lineStyle: { color: getColor(r.confidence_score), width: 2 }, itemStyle: { color: getColor(r.confidence_score) } }] }],
+                series: [{ type: 'radar' as const, data: [{ value: [r.speed_score, r.pause_score, r.filler_score, r.pitch_score, r.energy_score, ...(r.content_score !== null ? [r.content_score] : [])], areaStyle: { opacity: .15, color: getColor(r.confidence_score) }, lineStyle: { color: getColor(r.confidence_score), width: 2 }, itemStyle: { color: getColor(r.confidence_score) } }] }],
               }} style={{ height: '100%', width: '100%' }} />
             </div>
           </div>
@@ -189,6 +196,36 @@ export default function ReportPage() {
                 <div className="flex flex-wrap gap-1.5">{r.nlp.keyword_misses.map((k: string, i: number) => <span key={i} className="rounded-lg bg-zinc-800 px-2.5 py-1 text-xs text-zinc-500">{k}</span>)}</div>
               )}
             </div>
+          </div>
+        )}
+
+        {/* Content quality (LLM) */}
+        {r.content_score !== null && (
+          <div className="mb-6 rounded-2xl border border-zinc-800/50 bg-zinc-900/50 p-6">
+            <div className="mb-4 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <p className="text-sm font-semibold text-white">内容质量评估</p>
+                <span className="rounded-md bg-zinc-800 px-2 py-0.5 text-[10px] text-zinc-500">AI 评估</span>
+              </div>
+              <span className={`text-xs font-medium ${getColorClass(r.content_score)}`}>{Math.round(r.content_score)} 分</span>
+            </div>
+            <div className="mb-4 h-2 w-full overflow-hidden rounded-full bg-zinc-800">
+              <div className="h-full rounded-full transition-all" style={{ width: `${r.content_score}%`, background: `linear-gradient(90deg, ${getColor(r.content_score)}80, ${getColor(r.content_score)})` }} />
+            </div>
+            {r.llm_evaluation && (
+              <div className="grid grid-cols-3 gap-3">
+                {[
+                  { label: '结构', score: r.llm_evaluation.structure_score },
+                  { label: '关键词', score: r.llm_evaluation.keyword_score },
+                  { label: '表达自信', score: r.llm_evaluation.confidence_score },
+                ].map(item => (
+                  <div key={item.label} className="rounded-xl bg-zinc-800/50 p-3 text-center">
+                    <div className="text-xs text-zinc-500">{item.label}</div>
+                    <div className={`text-lg font-bold ${getColorClass(item.score)}`}>{Math.round(item.score)}</div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         )}
 
